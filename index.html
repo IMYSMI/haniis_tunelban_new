@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API RP 985 Calculator & Reverse Evolutionary Optimizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .max-container { max-width: 820px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen p-3 md:p-6 flex flex-col items-center">
+  <div class="w-full max-container space-y-4">
+
+    <!-- Header -->
+    <header class="pt-1">
+      <h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+        🔥 API RP 985 Refractory Thermal Suite
+      </h1>
+      <p class="text-xs md:text-sm text-slate-500 font-medium">
+        Steady-state heat loss calculator & evolutionary reverse lining designer
+      </p>
+    </header>
+
+    <!-- Unit Toggle Switch (US <-> SI) -->
+    <div class="flex items-center justify-between bg-white border border-slate-200/80 rounded-2xl px-4 py-2.5 shadow-xs">
+      <label for="siToggle" class="text-xs md:text-sm font-semibold text-slate-700 cursor-pointer select-none">
+        SI units (m · mm · °C · W) <span class="text-slate-400 font-normal ml-1">— off = US units (ft · in · °F · Btu)</span>
+      </label>
+      <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-3">
+        <input type="checkbox" id="siToggle" class="sr-only peer">
+        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+      </label>
+    </div>
+
+    <!-- Top-Level Mode Switcher -->
+    <div class="grid grid-cols-2 bg-slate-200/80 p-1 rounded-2xl text-xs md:text-sm font-bold">
+      <button id="modeBtnFwd" onclick="switchMode('fwd')" class="py-2.5 px-3 rounded-xl bg-white text-slate-900 shadow-xs transition-all">
+        🧮 Forward Calculator
+      </button>
+      <button id="modeBtnRev" onclick="switchMode('rev')" class="py-2.5 px-3 rounded-xl text-slate-600 hover:text-slate-900 transition-all">
+        🎯 Reverse Designer (Optimizer)
+      </button>
+    </div>
+
+    <!-- ==========================================
+         MODE 1: FORWARD CALCULATOR VIEW
+         ========================================== -->
+    <div id="viewFwd" class="space-y-4">
+      <div id="errorBox" class="hidden bg-red-50 border border-red-200 text-red-700 px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
+
+      <!-- Hero Card -->
+      <div id="heroCard" class="rounded-2xl p-5 text-white shadow-sm transition-all duration-300">
+        <div class="text-[0.72rem] tracking-wider uppercase opacity-90 font-bold">Predicted Shell Temperature</div>
+        <div id="heroTemp" class="text-5xl font-black leading-tight tracking-tight mt-0.5">-- °F</div>
+        <div id="heroSub" class="text-xs opacity-95 mt-1 font-medium">--</div>
+      </div>
+
+      <!-- 2x2 Metric Grid -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-3 shadow-xs">
+          <div class="text-[0.68rem] font-bold text-slate-400 uppercase tracking-wide">Heat Loss</div>
+          <div id="kpiQ" class="text-xl font-extrabold text-slate-800 mt-0.5">--</div>
+          <div id="kpiQUnit" class="text-[0.68rem] text-slate-400">Btu/(h·ft²)</div>
+        </div>
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-3 shadow-xs">
+          <div id="kpi3Title" class="text-[0.68rem] font-bold text-slate-400 uppercase tracking-wide">Lining Thickness</div>
+          <div id="kpi3Val" class="text-xl font-extrabold text-slate-800 mt-0.5">--</div>
+          <div id="kpi3Unit" class="text-[0.68rem] text-slate-400">inches</div>
+        </div>
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-3 shadow-xs">
+          <div class="text-[0.68rem] font-bold text-slate-400 uppercase tracking-wide">Outer Film h</div>
+          <div id="kpiH" class="text-xl font-extrabold text-slate-800 mt-0.5">--</div>
+          <div id="kpiHUnit" class="text-[0.68rem] text-slate-400">Btu/(h·ft²·°F)</div>
+        </div>
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-3 shadow-xs">
+          <div class="text-[0.68rem] font-bold text-slate-400 uppercase tracking-wide">Radiation / Convection</div>
+          <div id="kpiHrHc" class="text-xl font-extrabold text-slate-800 mt-0.5">-- / --</div>
+          <div id="kpiHrHcUnit" class="text-[0.68rem] text-slate-400">Btu/(h·ft²·°F)</div>
+        </div>
+      </div>
+
+      <!-- Temperature Profile Chart -->
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
+        <h3 class="text-sm font-bold text-slate-800 mb-3">Temperature through the lining</h3>
+        <div class="h-64 relative w-full">
+          <canvas id="tempChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Layers List -->
+      <div>
+        <h3 class="text-sm font-bold text-slate-800 mb-2">Layers</h3>
+        <div id="layerCards" class="space-y-2"></div>
+      </div>
+
+      <!-- Temperature Drop Distribution Bar -->
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
+        <h3 class="text-sm font-bold text-slate-800 mb-2">Where the temperature drop happens</h3>
+        <div id="stackBar" class="flex h-7 rounded-lg overflow-hidden my-2 border border-slate-200/60"></div>
+        <div id="stackLegend" class="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[0.72rem] text-slate-600 mt-2 font-medium"></div>
+      </div>
+
+      <!-- Benchmark Target Check Badge -->
+      <div id="benchmarkCheck" class="text-center text-xs font-medium text-slate-500 py-1"></div>
+
+      <!-- Inputs Expander -->
+      <details class="group bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden" open>
+        <summary class="flex justify-between items-center px-4 py-3 cursor-pointer select-none font-bold text-sm text-slate-800">
+          <span>⚙️ Inputs</span>
+          <span class="text-slate-400 text-xs transition-transform group-open:rotate-180">▼</span>
+        </summary>
+
+        <div class="p-4 pt-1 space-y-4 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Start from a benchmark case</label>
+            <select id="presetSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs md:text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
+          </div>
+
+          <div class="flex border-b border-slate-200 text-xs font-bold text-slate-600">
+            <button id="tabBtnShape" class="tab-btn px-4 py-2 border-b-2 border-amber-600 text-amber-600" onclick="switchTab('shape')">📐 Shape</button>
+            <button id="tabBtnLining" class="tab-btn px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800" onclick="switchTab('lining')">🧱 Lining</button>
+            <button id="tabBtnCond" class="tab-btn px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800" onclick="switchTab('cond')">🌡️ Conditions</button>
+          </div>
+
+          <div id="tabShape" class="tab-content space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Equipment type</label>
+              <select id="geom" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs md:text-sm">
+                <option value="hcyl">Horizontal cylinder</option>
+                <option value="vcyl">Vertical cylinder</option>
+                <option value="wall">Vertical wall</option>
+                <option value="roof">Roof (heat flows up)</option>
+                <option value="floor">Floor (heat flows down)</option>
+                <option value="sphere">Sphere</option>
+              </select>
+            </div>
+            <div id="dimFields" class="grid grid-cols-2 gap-3"></div>
+          </div>
+
+          <div id="tabLining" class="tab-content hidden space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Lining system (starting layout)</label>
+              <select id="lining" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs md:text-sm">
+                <option value="1">Lining 1 · 1 layer (Castable X)</option>
+                <option value="2">Lining 2 · 1 layer (Castable Y)</option>
+                <option value="3">Lining 3 · 2 layers (Castable Z + Insulating Cast)</option>
+                <option value="4">Lining 4 · 3 layers (Castable Z + Insul. Cast + Board)</option>
+                <option value="5">Lining 5 · 3 layers (extended to 2500 °F)</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div id="customCountField" hidden>
+              <label for="customCount" class="block text-xs font-semibold text-slate-600 mb-1">Number of layers (hot face to shell)</label>
+              <select id="customCount" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs md:text-sm"></select>
+            </div>
+            <div id="layerFields" class="space-y-2"></div>
+          </div>
+
+          <div id="tabCond" class="tab-content hidden grid grid-cols-2 gap-3">
+            <div>
+              <label id="lblT1" class="block text-xs font-semibold text-slate-600 mb-1">Hot face temperature (°F)</label>
+              <input id="t1" type="number" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+            <div>
+              <label id="lblT0" class="block text-xs font-semibold text-slate-600 mb-1">Ambient temperature (°F)</label>
+              <input id="t0" type="number" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+            <div>
+              <label id="lblWind" class="block text-xs font-semibold text-slate-600 mb-1">Wind speed (mph)</label>
+              <input id="wind" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Shell emissivity (ε)</label>
+              <input id="eps" type="number" step="0.05" min="0.05" max="1" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ==========================================
+         MODE 2: REVERSE DESIGNER (OPTIMIZER) VIEW
+         ========================================== -->
+    <div id="viewRev" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <div>
+            <h2 class="text-sm md:text-base font-extrabold text-slate-900">🎯 Reverse Refractory Lining Designer</h2>
+            <p class="text-xs text-slate-500">Differential Evolution (DE) selects layer thicknesses and materials to meet your maximum shell temperature target</p>
+          </div>
+        </div>
+
+        <!-- Reverse Sub-tabs -->
+        <div class="flex border-b border-slate-200 text-xs font-bold text-slate-600">
+          <button id="revTabBtnShape" class="px-3 py-2 border-b-2 border-amber-600 text-amber-600" onclick="switchRevTab('shape')">📐 1. Shape & Conditions</button>
+          <button id="revTabBtnAdv" class="px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800" onclick="switchRevTab('adv')">🧬 2. Materials & Constraints</button>
+        </div>
+
+        <!-- Reverse Tab 1: Shape, Conditions & Target -->
+        <div id="revTabShape" class="space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Equipment type</label>
+              <select id="revGeom" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs md:text-sm">
+                <option value="hcyl">Horizontal cylinder</option>
+                <option value="vcyl">Vertical cylinder</option>
+                <option value="wall">Vertical wall</option>
+                <option value="roof">Roof (heat flows up)</option>
+                <option value="floor">Floor (heat flows down)</option>
+                <option value="sphere">Sphere</option>
+              </select>
+            </div>
+            <div>
+              <label id="lblRevTargetTs" class="block text-xs font-bold text-amber-700 mb-1">Target MAX Shell Temperature (°F)</label>
+              <input id="revTargetTs" type="number" class="w-full rounded-xl border-2 border-amber-400 bg-amber-50/40 px-3 py-1.5 text-xs md:text-sm font-bold text-slate-900" />
+            </div>
+          </div>
+
+          <div id="revDimFields" class="grid grid-cols-2 gap-3"></div>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1">
+            <div>
+              <label id="lblRevT1" class="block text-xs font-semibold text-slate-600 mb-1">Hot face (°F)</label>
+              <input id="revT1" type="number" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+            <div>
+              <label id="lblRevT0" class="block text-xs font-semibold text-slate-600 mb-1">Ambient (°F)</label>
+              <input id="revT0" type="number" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+            <div>
+              <label id="lblRevWind" class="block text-xs font-semibold text-slate-600 mb-1">Wind (mph)</label>
+              <input id="revWind" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Emissivity (ε)</label>
+              <input id="revEps" type="number" step="0.05" min="0.05" max="1" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Reverse Tab 2: Advanced Settings & Fixed Layer Locks -->
+        <div id="revTabAdv" class="hidden space-y-3">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <label id="lblRevMaxTot" class="block text-xs font-semibold text-slate-600 mb-1">Max Total Thick (in.)</label>
+              <input id="revMaxTot" type="number" min="1" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Number of layers</label>
+              <select id="revCount" class="w-full rounded-xl border border-slate-300 px-2 py-1.5 text-sm"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Material source</label>
+              <select id="revSource" class="w-full rounded-xl border border-slate-300 px-2 py-1.5 text-sm"><option value="api">API 985</option><option value="company">Company JSON</option><option value="custom">Custom k_eff</option></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Thickness Increment</label>
+              <select id="revStepInc" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs md:text-sm">
+                <option value="0">Continuous (exact)</option>
+                <option value="0.25" selected>0.25 in. (~6.4 mm)</option>
+                <option value="0.5">0.50 in. (~12.7 mm)</option>
+                <option value="1.0">1.00 in. (~25.4 mm)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="companyBox" hidden>
+            <input id="companyFile" type="file" accept=".json" class="text-xs w-full">
+            <p class="text-xs">Local JSON array · SI only · points [°C, W/(m·K)] · one constant or 4+ points. Example format only</p>
+            <code class="text-xs break-all">[{"name":"Demo","group":"Castable","minC":0,"maxC":1200,"points":[[0,1.2]]}]</code>
+          </div>
+          <p class="text-xs text-slate-500">Hot face → shell. Select one or more families per layer. Custom k is a constant effective design target, not a product. Both faces must stay within service limits. Fixed thickness overrides the increment. Changing source resets families.</p>
+          <div id="revLiningLocks" class="space-y-2"></div>
+        </div>
+
+        <button id="btnRunOptimizer" onclick="runReverseOptimization()" class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs md:text-sm shadow-sm transition-all">
+          🚀 Run Evolutionary Optimization (Differential Evolution)
+        </button>
+      </div>
+
+      <!-- Reverse Warning / Status Banner -->
+      <div id="revStatusBox" class="hidden bg-amber-50 border border-amber-200 text-amber-800 px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
+
+      <!-- Reverse Results Container -->
+      <div id="revResultsArea" class="hidden space-y-4">
+        <!-- 3 Categorized Winner Cards -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-2">🏆 Categorized Optimal Designs (Click a card to inspect profile)</h3>
+          <div id="revCategoryCards" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- Selected Solution Detailed Profile View -->
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <span id="revInspectBadge" class="text-[0.68rem] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">Selected Design</span>
+              <h3 id="revInspectTitle" class="text-base font-black text-slate-900 mt-1">--</h3>
+            </div>
+            <div class="flex gap-4 text-xs">
+              <div><span class="text-slate-400">Shell Temp:</span> <strong id="revInspectTs" class="text-slate-900">--</strong></div>
+              <div><span class="text-slate-400">Heat Loss:</span> <strong id="revInspectQ" class="text-slate-900">--</strong></div>
+              <div><span class="text-slate-400">Total Thick:</span> <strong id="revInspectTh" class="text-slate-900">--</strong></div>
+            </div>
+          </div>
+
+          <div class="h-60 relative w-full">
+            <canvas id="revTempChart"></canvas>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Layer-by-Layer Breakdown & Temperature Profile</h4>
+            <div id="revLayerCards" class="space-y-2"></div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Where the temperature drop happens</h4>
+            <div id="revStackBar" class="flex h-6 rounded-lg overflow-hidden my-1.5 border border-slate-200/60"></div>
+            <div id="revStackLegend" class="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.72rem] text-slate-600 font-medium"></div>
+          </div>
+        </div>
+
+        <!-- Ranked Solutions Table -->
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs overflow-hidden">
+          <h3 class="text-sm font-bold text-slate-800 mb-2">📊 Ranked Solutions Found by Differential Evolution (Click any row to inspect)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-400 uppercase text-[0.68rem]">
+                  <th class="py-2 px-2">Rank</th>
+                  <th class="py-2 px-2">Category / Status</th>
+                  <th class="py-2 px-2">Lining</th>
+                  <th class="py-2 px-2">Layer Thicknesses</th>
+                  <th id="thRevTot" class="py-2 px-2">Total (in.)</th>
+                  <th id="thRevTs" class="py-2 px-2">Shell (°F)</th>
+                  <th id="thRevQ" class="py-2 px-2">Heat Loss</th>
+                </tr>
+              </thead>
+              <tbody id="revRankedBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="text-center text-[0.7rem] text-slate-400 pb-8">
+      API RP 985 Calculator & Evolutionary Optimizer · GitHub Pages Static Deployment
+    </footer>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. CONSTANTS & UNIT CONVERSION FACTORS
+    // ==========================================
+    const SIGMA = 0.1714e-8;
+    const G = 32.174 * 3600 * 3600;
+    const PALETTE = ["#e4572e", "#f3a712", "#5b9bd5", "#7a8b99"];
+
+    const FT_M = 0.3048;
+    const IN_MM = 25.4;
+    const MPH_MS = 0.44704;
+    const BTU_HFT2_TO_WM2 = 3.154591;
+    const BTU_HFT_TO_WM = 0.961519;
+    const H_TO_SI = 5.678263;
+    const K_TO_SI = 0.1442279;
+    const R_TO_SI = 0.1761102;
+
+    const toSI = {
+      len: (v) => v * FT_M,
+      thk: (v) => v * IN_MM,
+      temp: (v) => (v - 32.0) / 1.8,
+      wind: (v) => v * MPH_MS
+    };
+    const toUS = {
+      len: (v) => v / FT_M,
+      thk: (v) => v / IN_MM,
+      temp: (v) => v * 1.8 + 32.0,
+      wind: (v) => v / MPH_MS
+    };
+
+    const Z = [[500, 23.60], [1000, 14.85], [1500, 14.13], [2000, 15.61]];
+    const IC = [[500, 3.32], [1000, 3.02], [1500, 3.24], [2000, 3.60]];
+    const IB = [[500, 0.57], [1000, 0.80], [1500, 1.13], [2000, 1.60]];
+
+    const LININGS = {
+      1: ["Lining 1 · 1 layer (Castable X)", [["Castable X", 6.0, [[0, 4.0]]]]],
+      2: ["Lining 2 · 1 layer (Castable Y)", [["Castable Y", 6.0, [[500, 0.25], [1000, 0.50], [1500, 1.0], [2000, 2.0]]]]],
+      3: ["Lining 3 · 2 layers (Castable Z + Insulating Cast)", [["Castable Z", 6.0, Z], ["Insulating Cast", 4.0, IC]]],
+      4: ["Lining 4 · 3 layers (Castable Z + Insul. Cast + Board)", [["Castable Z", 6.0, Z], ["Insulating Cast", 4.0, IC], ["Insulation board", 1.5, IB]]],
+      5: ["Lining 5 · 3 layers (extended to 2500 °F)", [
+        ["Castable Z ext", 6.0, [[500, 23.60], [1000, 14.85], [2000, 15.61], [2500, 19.0]]],
+        ["Insulating Cast ext", 4.0, [[0, 4.05], [1000, 3.02], [2000, 3.60], [2500, 4.0]]],
+        ["Insulation board ext", 1.5, [[0, 0.36], [500, 0.57], [1000, 0.80], [2000, 1.60]]]
+      ]]
+    };
+
+    const LAYER_MAX_TEMP_F = {
+      1: [2500.0],
+      2: [2000.0],
+      3: [2000.0, 2000.0],
+      4: [2000.0, 2000.0, 2000.0],
+      5: [2500.0, 2500.0, 2000.0]
+    };
+
+    const PRESETS = [
+      { name: "Custom input", custom: true },
+      { name: "Case 1: Horiz. Cylinder | Lining 1 | 0 mph", geom: "hcyl", d: { D: 8.0 }, lin: 1, th: [6.0], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 413, expQ: 991 },
+      { name: "Case 2: Horiz. Cylinder | Lining 1 | 10 mph", geom: "hcyl", d: { D: 8.0 }, lin: 1, th: [6.0], eps: 0.8, t0: 100.0, wind: 10.0, t1: 2000.0, expTs: 385, expQ: 1008 },
+      { name: "Case 3: Horiz. Cylinder | Lining 1 | -5 °F", geom: "hcyl", d: { D: 8.0 }, lin: 1, th: [6.0], eps: 0.8, t0: -5.0, wind: 10.0, t1: 2000.0, expTs: 330, expQ: 1042 },
+      { name: "Case 4: Horiz. Cylinder | Lining 2 (variable k)", geom: "hcyl", d: { D: 8.0 }, lin: 2, th: [6.0], eps: 0.8, t0: -5.0, wind: 10.0, t1: 2000.0, expTs: 78, expQ: 208 },
+      { name: "Case 5: Vert. Cylinder | Lining 2 | 0 mph", geom: "vcyl", d: { D: 6.0, h: 30.0 }, lin: 2, th: [6.0], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 198, expQ: 201 },
+      { name: "Case 6: Vert. Cylinder | Lining 3", geom: "vcyl", d: { D: 6.0, h: 30.0 }, lin: 3, th: [6.0, 4.0], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 388, expQ: 873 },
+      { name: "Case 7: Vert. Cylinder | Lining 4", geom: "vcyl", d: { D: 6.0, h: 30.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 272, expQ: 419 },
+      { name: "Case 8: Vert. Cylinder | Lining 5 | 2500 °F", geom: "vcyl", d: { D: 30.0, h: 8.0 }, lin: 5, th: [6.0, 4.0, 1.5], eps: 0.8, t0: -5.0, wind: 10.0, t1: 2500.0, expTs: 235, expQ: 649 },
+      { name: "Case 9: Vertical Wall (30x6 ft) | Lining 4", geom: "wall", d: { h: 30.0, l: 6.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 283, expQ: 457 },
+      { name: "Case 10: Vertical Wall (6x30 ft) | Lining 4", geom: "wall", d: { h: 6.0, l: 30.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 281, expQ: 458 },
+      { name: "Case 11: Vertical Wall | Lining 4 | -5 °F, 10 mph", geom: "wall", d: { h: 6.0, l: 30.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: -5.0, wind: 10.0, t1: 2000.0, expTs: 161, expQ: 475 },
+      { name: "Case 12: Vertical Wall | Lining 5 | ε 0.15", geom: "wall", d: { h: 6.0, l: 30.0 }, lin: 5, th: [6.0, 4.0, 1.5], eps: 0.15, t0: -5.0, wind: 10.0, t1: 2500.0, expTs: 302, expQ: 651 },
+      { name: "Case 13: Roof (6x30 ft) | Lining 4 | 0 mph", geom: "roof", d: { l: 6.0, w: 30.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 267, expQ: 460 },
+      { name: "Case 14: Roof (30x6 ft) | Lining 4 | 0 mph", geom: "roof", d: { l: 30.0, w: 6.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 267, expQ: 460 },
+      { name: "Case 15: Roof | Lining 4 | -5 °F, 10 mph", geom: "roof", d: { l: 30.0, w: 6.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: -5.0, wind: 10.0, t1: 2000.0, expTs: 158, expQ: 476 },
+      { name: "Case 16: Roof | Lining 5 | 2500 °F, ε 0.15", geom: "roof", d: { l: 30.0, w: 6.0 }, lin: 5, th: [6.0, 4.0, 1.5], eps: 0.15, t0: -5.0, wind: 10.0, t1: 2500.0, expTs: 285, expQ: 654 },
+      { name: "Case 17: Floor (6x30 ft) | Lining 4 | 0 mph", geom: "floor", d: { l: 6.0, w: 30.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 317, expQ: 452 },
+      { name: "Case 18: Floor (30x6 ft) | Lining 4 | 0 mph", geom: "floor", d: { l: 30.0, w: 6.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: 100.0, wind: 0.0, t1: 2000.0, expTs: 317, expQ: 452 },
+      { name: "Case 19: Floor | Lining 4 | -5 °F, 10 mph", geom: "floor", d: { l: 30.0, w: 6.0 }, lin: 4, th: [6.0, 4.0, 1.5], eps: 0.8, t0: -5.0, wind: 10.0, t1: 2000.0, expTs: 167, expQ: 475 },
+      { name: "Case 20: Floor | Lining 5 | 2500 °F, ε 0.15", geom: "floor", d: { l: 30.0, w: 6.0 }, lin: 5, th: [6.0, 4.0, 1.5], eps: 0.15, t0: -5.0, wind: 10.0, t1: 2500.0, expTs: 332, expQ: 647 }
+    ];
+
+    // ==========================================
+    // 2. CORE SOLVER ENGINE (Always US units)
+    // ==========================================
+    function fitCubic(pts) {
+      if (pts.length === 1) return [pts[0][1], 0, 0, 0];
+      const n = pts.length;
+      const A = pts.map(([t]) => [1, t, t * t, t * t * t].slice(0, n));
+      const B = pts.map(([, k]) => k);
+      for (let i = 0; i < n; i++) {
+        let maxRow = i;
+        for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+        [A[i], A[maxRow]] = [A[maxRow], A[i]];
+        [B[i], B[maxRow]] = [B[maxRow], B[i]];
+        for (let k = i + 1; k < n; k++) {
+          const c = -A[k][i] / A[i][i];
+          for (let j = i; j < n; j++) A[k][j] = i === j ? 0 : A[k][j] + c * A[i][j];
+          B[k] += c * B[i];
+        }
+      }
+      const x = new Array(n).fill(0);
+      for (let i = n - 1; i >= 0; i--) {
+        x[i] = B[i] / A[i][i];
+        for (let k = i - 1; k >= 0; k--) B[k] -= A[k][i] * x[i];
+      }
+      while (x.length < 4) x.push(0);
+      return x;
+    }
+
+    const PRECOMPUTED_POLYS = {};
+    Object.keys(LININGS).forEach(lid => {
+      PRECOMPUTED_POLYS[lid] = LININGS[lid][1].map(([, , pts]) => fitCubic(pts));
+    });
+
+    function kEff(coeffs, t1, t2) {
+      if (coeffs.coeff) {
+        const {coeff,center,scale} = coeffs;
+        return kEff(coeff,(t1-center)/scale,(t2-center)/scale);
+      }
+      const [a, b, c, d] = coeffs;
+      return Math.max(
+        a + (b / 2) * (t1 + t2) + (c / 3) * (t1 * t1 + t1 * t2 + t2 * t2) + (d / 4) * (t1 + t2) * (t1 * t1 + t2 * t2),
+        1e-4
+      );
+    }
+
+    function air(tf) {
+      const tk = Math.max((tf - 32) / 1.8 + 273.15, 50);
+      const kf = (6.325e-6 * Math.sqrt(tk)) / (1 + (245.4 * Math.pow(10, -12 / tk)) / tk) * 241.77;
+      const mu = ((145.8 * tk * Math.sqrt(tk)) / (tk + 110.4)) * 241.9e-7;
+      const pr = Math.max(0.7189 - tf * (1.6349e-4 - tf * (1.8106e-7 - 5.6617e-11 * tf)), 0.1);
+      const cp = Math.max(0.24008 - tf * (1.2477e-6 - tf * (4.0489e-8 - 1.6088e-11 * tf)), 0.1);
+      const rho = 22.0493 / tk;
+      return { kf, nu: mu / rho, pr, cp, rho, beta: 1 / (1.8 * tk), mu };
+    }
+
+    function hOut(ts, t0, eps, wind, geom, d) {
+      const Ts = Math.max(ts + 459.67, 1);
+      const To = Math.max(t0 + 459.67, 1);
+      const hr = SIGMA * eps * (Ts ** 3 + Ts ** 2 * To + Ts * To ** 2 + To ** 3);
+      const { kf, nu, pr, cp, rho, beta } = air(0.5 * (ts + t0));
+      const dT = Math.abs(Ts - To);
+      const V = Math.max(wind, 0) * 5280;
+      const Ra = (L) => (G * beta * rho * cp * dT * (L ** 3)) / (nu * kf);
+
+      let Ln, Nun;
+      if (geom === "wall" || geom === "vcyl") {
+        Ln = d.h;
+        Nun = (0.825 + (0.387 * Math.pow(Ra(Ln), 1 / 6)) / Math.pow(1 + Math.pow(0.492 / pr, 9 / 16), 8 / 27)) ** 2;
+      } else if (geom === "hcyl") {
+        Ln = d.D;
+        Nun = (0.60 + (0.387 * Math.pow(Ra(Ln), 1 / 6)) / Math.pow(1 + Math.pow(0.559 / pr, 9 / 16), 8 / 27)) ** 2;
+      } else if (geom === "sphere") {
+        Ln = d.D;
+        Nun = 2.0 + (0.589 * Math.pow(Ra(Ln), 0.25)) / Math.pow(1 + Math.pow(0.469 / pr, 9 / 16), 4 / 9);
+      } else {
+        Ln = (d.l * d.w) / (2 * (d.l + d.w));
+        const r = Ra(Ln);
+        const up = (geom === "roof" && ts >= t0) || (geom === "floor" && ts < t0);
+        Nun = up ? (r < 1e7 ? 0.54 * Math.pow(r, 0.25) : 0.15 * Math.pow(r, 1 / 3)) : 0.27 * Math.pow(r, 0.25);
+      }
+
+      let Lf, Nuf;
+      if (geom === "wall" || geom === "roof" || geom === "floor") {
+        Lf = d.l;
+        const Re = (V * Lf) / nu;
+        Nuf = Re < 5e5
+          ? (0.6744 * Math.sqrt(Re) * Math.pow(pr, 1 / 3)) / Math.pow(1 + Math.pow(0.0468 / pr, 2 / 3), 0.25)
+          : Math.max((0.037 * Math.pow(Re, 0.8) - 871) * Math.pow(pr, 1 / 3), 0);
+      } else if (geom === "hcyl" || geom === "vcyl") {
+        Lf = d.D;
+        const Re = (V * Lf) / nu;
+        Nuf = 0.3 + ((0.62 * Math.sqrt(Re) * Math.pow(pr, 1 / 3)) / Math.pow(1 + Math.pow(0.4 / pr, 2 / 3), 0.25)) * Math.pow(1 + Math.pow(Re / 282000, 5 / 8), 0.8);
+      } else {
+        Lf = d.D;
+        const a0 = air(t0), as = air(ts);
+        const Re = (V * Lf) / a0.nu;
+        Nuf = 2.0 + (0.4 * Math.sqrt(Re) + 0.06 * Math.pow(Re, 2 / 3)) * Math.pow(a0.pr, 0.4) * Math.pow(a0.mu / as.mu, 0.25);
+      }
+
+      let hc;
+      if (geom === "hcyl") {
+        const Nu = 0.3 + Math.pow((Nuf - 0.3) ** 4 + (Nun - 0.3) ** 4, 0.25);
+        hc = (Nu * kf) / Lf;
+      } else if (geom === "sphere") {
+        const Nu = 2.0 + Math.pow(Math.max(Nuf - 2, 0) ** 4 + Math.max(Nun - 2, 0) ** 4, 0.25);
+        hc = (Nu * kf) / Lf;
+      } else {
+        const j = geom === "roof" || geom === "floor" ? 3.5 : 3.0;
+        hc = Math.pow(((Nuf * kf) / Lf) ** j + ((Nun * kf) / Ln) ** j, 1 / j);
+      }
+      return { hTot: hr + hc, hr, hc };
+    }
+
+    function solveApi985Core(geom, dims, linId, thick, eps, t0, wind, t1, polys = PRECOMPUTED_POLYS[linId], tolerance=0.1) {
+      const n = polys.length;
+      const totalThick = thick.reduce((a, b) => a + b, 0);
+      if (["hcyl", "vcyl", "sphere"].includes(geom) && totalThick >= dims.D * 6) {
+        return null;
+      }
+      const x = [0];
+      thick.forEach((th) => x.push(x[x.length - 1] + th));
+      let xLocal = [...x];
+      if (["hcyl", "vcyl", "sphere"].includes(geom)) {
+        const rOut = dims.D * 6;
+        for (let i = 0; i < xLocal.length; i++) xLocal[i] = rOut - totalThick + xLocal[i];
+      }
+
+      const tsInit = t0 + 0.1 * (t1 - t0);
+      let t = xLocal.map((xi, i) => (i === 0 ? t1 : t1 + ((tsInit - t1) * (xi - xLocal[0])) / (xLocal[xLocal.length - 1] - xLocal[0])));
+      let q = 0, ke = [], R = [], hStats = {};
+      let alpha = 1.0, prevErr = Infinity;
+
+      for (let it = 0; it < 500; it++) {
+        ke = polys.map((p, m) => kEff(p, t[m + 1], t[m]));
+        R = ke.map((k, m) => {
+          if (geom === "hcyl" || geom === "vcyl") return (xLocal[xLocal.length - 1] * Math.log(xLocal[m + 1] / xLocal[m])) / k;
+          if (geom === "sphere") return (xLocal[xLocal.length - 1] ** 2 * (xLocal[m + 1] - xLocal[m])) / (k * xLocal[m] * xLocal[m + 1]);
+          return (xLocal[m + 1] - xLocal[m]) / k;
+        });
+        hStats = hOut(t[t.length - 1], t0, eps, wind, geom, dims);
+        const Ro = 1 / hStats.hTot;
+        q = (t1 - t0) / (R.reduce((a, b) => a + b, 0) + Ro);
+
+        const nextT = [t1];
+        for (let m = 0; m < n; m++) nextT.push(nextT[m] - q * R[m]);
+
+        const maxErr = Math.max(...nextT.map((val, i) => Math.abs(val - t[i])));
+        if (maxErr < tolerance) {
+          t = nextT;
+          ke = polys.map((p, m) => kEff(p, t[m + 1], t[m]));
+          return { t, q, ke, R, hStats, x, totalThick };
+        }
+        if (maxErr > prevErr && it > 3) alpha = Math.max(0.25, alpha * 0.7);
+        prevErr = maxErr;
+        t = t.map((val, i) => (1 - alpha) * val + alpha * nextT[i]);
+      }
+      return null;
+    }
+
+    // ==========================================
+    // 3. STATE MANAGEMENT & UI
+    // ==========================================
+    let stateUS = {
+      dims: { D: 8.0, h: 30.0, l: 30.0, w: 6.0 },
+      thick: [6.0],
+      t1: 2000.0,
+      t0: 100.0,
+      wind: 0.0,
+      eps: 0.8
+    };
+
+    let revStateUS = {
+      dims: { D: 8.0, h: 30.0, l: 30.0, w: 6.0 },
+      t1: 2000.0,
+      t0: 100.0,
+      wind: 0.0,
+      eps: 0.8,
+      targetTs: 280.0,
+      maxTot: 18.0,
+    };
+
+    let isSI = false;
+    let chartInstance = null;
+    let revChartInstance = null;
+    let currentPreset = null;
+    let lastRevResults = null;
+    let activeInspectedSol = null;
+
+    const siToggle = document.getElementById("siToggle");
+    const presetSelect = document.getElementById("presetSelect");
+    const geomSelect = document.getElementById("geom");
+    const liningSelect = document.getElementById("lining");
+    const dimFields = document.getElementById("dimFields");
+    const layerFields = document.getElementById("layerFields");
+
+    const layerBandsPlugin = {
+      id: "layerBands",
+      beforeDraw(chart) {
+        if (!chart.config.options.customBands) return;
+        const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
+        const bands = chart.config.options.customBands;
+        ctx.save();
+        bands.forEach(b => {
+          const xStart = x.getPixelForValue(b.x0);
+          const xEnd = x.getPixelForValue(b.x1);
+          ctx.fillStyle = b.color;
+          ctx.fillRect(xStart, top, xEnd - xStart, bottom - top);
+        });
+        ctx.restore();
+      }
+    };
+    if(window.Chart) Chart.register(layerBandsPlugin);
+
+    PRESETS.forEach((p, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = p.name;
+      presetSelect.appendChild(opt);
+    });
+
+    window.switchMode = function(mode) {
+      const isFwd = mode === "fwd";
+      document.getElementById("viewFwd").classList.toggle("hidden", !isFwd);
+      document.getElementById("viewRev").classList.toggle("hidden", isFwd);
+      document.getElementById("modeBtnFwd").className = isFwd
+        ? "py-2.5 px-3 rounded-xl bg-white text-slate-900 shadow-xs transition-all"
+        : "py-2.5 px-3 rounded-xl text-slate-600 hover:text-slate-900 transition-all";
+      document.getElementById("modeBtnRev").className = !isFwd
+        ? "py-2.5 px-3 rounded-xl bg-white text-slate-900 shadow-xs transition-all"
+        : "py-2.5 px-3 rounded-xl text-slate-600 hover:text-slate-900 transition-all";
+    };
+
+    window.switchTab = function(tab) {
+      ["shape", "lining", "cond"].forEach(t => {
+        const isTarget = t === tab;
+        document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.toggle("hidden", !isTarget);
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        btn.className = isTarget
+          ? "tab-btn px-4 py-2 border-b-2 border-amber-600 text-amber-600 font-bold"
+          : "tab-btn px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-bold";
+      });
+    };
+
+    window.switchRevTab = function(tab) {
+      const isShape = tab === "shape";
+      document.getElementById("revTabShape").classList.toggle("hidden", !isShape);
+      document.getElementById("revTabAdv").classList.toggle("hidden", isShape);
+      document.getElementById("revTabBtnShape").className = isShape
+        ? "px-3 py-2 border-b-2 border-amber-600 text-amber-600 font-bold"
+        : "px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-bold";
+      document.getElementById("revTabBtnAdv").className = !isShape
+        ? "px-3 py-2 border-b-2 border-amber-600 text-amber-600 font-bold"
+        : "px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 font-bold";
+    };
+
+    function fmtInput(val, kind) {
+      if (isSI) {
+        return kind === "len" ? Number(toSI.len(val).toFixed(3)) : Number(toSI[kind](val).toFixed(2));
+      }
+      return Number(val.toFixed(2));
+    }
+
+    function renderDimInputs() {
+      const g = geomSelect.value;
+      dimFields.innerHTML = "";
+      const fields = [];
+      if (["hcyl", "vcyl", "sphere"].includes(g)) fields.push(["D", "Shell inside diameter"]);
+      if (["vcyl", "wall"].includes(g)) fields.push(["h", "Height"]);
+      if (["wall", "roof", "floor"].includes(g)) fields.push(["l", "Length in wind direction"]);
+      if (["roof", "floor"].includes(g)) fields.push(["w", "Width"]);
+
+      const unitLabel = isSI ? "m" : "ft";
+      const stepVal = isSI ? "0.1" : "0.5";
+
+      fields.forEach(([key, label]) => {
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <label class="block text-xs font-semibold text-slate-600 mb-1">${label} (${unitLabel})</label>
+          <input type="number" step="${stepVal}" min="0.05" value="${fmtInput(stateUS.dims[key], 'len')}"
+            class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+        `;
+        div.querySelector("input").addEventListener("input", (e) => {
+          const raw = parseFloat(e.target.value);
+          if (!isNaN(raw)) {
+            stateUS.dims[key] = isSI ? toUS.len(raw) : raw;
+            calculate();
+          }
+        });
+        dimFields.appendChild(div);
+      });
+    }
+
+    const catalog = new Map(Object.values(LININGS).flatMap(([,ls]) =>
+      ls.map(([name,,points]) => [name, points])));
+    let selections = [];
+    const manualData = new Map();
+    const dataUnits = ["°F, Btu·in/(h·ft²·°F)", "°C, W/(m·K)"];
+
+    // QR least squares on a scaled temperature axis. Keep the scaled basis
+    // through integration to avoid cancellation with closely spaced samples.
+    function manualFit({raw, si}) {
+      const rows = raw.split(/\r?\n/).filter(s => s.trim()).map(line => {
+        const cells = line.trim().split(/\s*[,;]\s*|\s+/);
+        const [t,k] = cells.map(Number);
+        if (cells.length !== 2 || cells.includes("") || !Number.isFinite(t) ||
+            !Number.isFinite(k) || k <= 0 || t <= (si ? -273.15 : -459.67))
+          throw Error("Enter one temperature and positive k per row.");
+        return si ? [toUS.temp(t), k / K_TO_SI] : [t,k];
+      }).sort((a,b) => a[0]-b[0]);
+      if (rows.length < 4 || rows.some(([t],i) => i && t === rows[i-1][0]))
+        throw Error("Enter at least four rows with distinct temperatures.");
+      const lo = rows[0][0], hi = rows.at(-1)[0];
+      const scale = (hi-lo)/2, center = lo+scale;
+      const x = rows.map(([t]) => (t-center)/scale);
+      const y = rows.map(([,k]) => k);
+      const dot = (a,b) => a.reduce((s,v,i) => s+v*b[i],0);
+      const basis = [], coeff = [0,0,0,0];
+      for (let j=0;j<4;j++) {
+        let v = x.map(z => z**j), p = coeff.map((_,i) => +(i===j));
+        for (let pass=0;pass<2;pass++) for (const b of basis) {
+          const r = dot(v,b.v);
+          v = v.map((a,i) => a-r*b.v[i]);
+          p = p.map((a,i) => a-r*b.p[i]);
+        }
+        const norm = Math.sqrt(dot(v,v));
+        if (!(norm > 1e-12)) throw Error("Temperature points are too close for a stable fit.");
+        v = v.map(a => a/norm);
+        p = p.map(a => a/norm);
+        basis.push({v,p});
+        const weight = dot(v,y);
+        p.forEach((a,i) => coeff[i] += weight*a);
+      }
+      return {coeff,center,scale,lo,hi};
+    }
+
+    function materialControls(div,i,name) {
+      const select = document.createElement("select");
+      select.className = liningSelect.className;
+      select.setAttribute("aria-label", "Layer "+(i+1)+" material");
+      for (const key of catalog.keys()) select.add(new Option("API 985 · "+key,key));
+      select.add(new Option("Manual k(T)", "manual"));
+      select.value = selections[i] ?? name;
+      select.onchange = () => {
+        selections[i] = select.value;
+        renderLayerInputs();
+        calculate();
+      };
+      div.prepend(select);
+      const info = document.createElement("div");
+      info.className = "text-xs text-slate-600 my-1";
+      select.after(info);
+      if (select.value !== "manual") {
+        const points = catalog.get(select.value);
+        info.textContent = points.length === 1 ? "Constant k = "+(isSI ? +(points[0][1]*K_TO_SI).toPrecision(7) : points[0][1])+" "+dataUnits[+isSI].split(", ")[1] :
+          "T → k ("+dataUnits[+isSI]+") · "+points.map(([t,k]) =>
+            isSI ? toSI.temp(t).toFixed(2)+" → "+ +(k*K_TO_SI).toPrecision(7) : t+" → "+k).join(" | ");
+        return;
+      }
+      const id = liningSelect.value+"_"+i;
+      if (!manualData.has(id)) manualData.set(id,{raw:"",si:isSI});
+      const data = manualData.get(id);
+      info.textContent = "Enter T and k per row (4+ rows). Paste two columns. Data units:";
+      const unit = document.createElement("select");
+      unit.className = select.className;
+      dataUnits.forEach((label,j) => unit.add(new Option(label,j)));
+      unit.value = +data.si;
+      unit.onchange = () => { data.si = unit.value==="1"; calculate(); };
+      const input = document.createElement("textarea");
+      input.className = select.className+" font-mono";
+      input.rows = 4;
+      input.placeholder = "T, k";
+      input.value = data.raw;
+      input.oninput = () => { data.raw = input.value; calculate(); };
+      const note = document.createElement("div");
+      note.id = "fitNote"+i;
+      note.className = "text-amber-700";
+      info.append(unit,input,note);
+    }
+
+    const countField = document.getElementById("customCount");
+    for (let n=1;n<=5;n++) countField.add(new Option(String(n),String(n)));
+    countField.value = "1";
+
+    function forwardLayout() {
+      if (liningSelect.value !== "custom") return LININGS[liningSelect.value][1];
+      return Array.from({length:Number(countField.value)}, () => ["Castable X",1,catalog.get("Castable X")]);
+    }
+
+    function resizeCustom() {
+      if (liningSelect.value !== "custom") return;
+      const layers = forwardLayout();
+      selections.length = layers.length;
+      stateUS.thick = layers.map((layer,i) => stateUS.thick[i] ?? layer[1]);
+      renderLayerInputs();
+      calculate();
+    }
+    countField.addEventListener("change",resizeCustom);
+
+    function renderLayerInputs() {
+      document.getElementById("customCountField").hidden = liningSelect.value !== "custom";
+      const layers = forwardLayout();
+      const unitLabel = isSI ? "mm" : "in.";
+      const stepVal = isSI ? "5.0" : "0.5";
+      layerFields.innerHTML = "";
+
+      layers.forEach(([name], i) => {
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <label class="block text-xs font-semibold text-slate-600 mb-1">${i + 1}. ${selections[i] === "manual" ? "Manual k(T)" : selections[i] ?? name} thickness (${unitLabel})</label>
+          <input type="number" step="${stepVal}" min="0.1" value="${fmtInput(stateUS.thick[i], 'thk')}"
+            class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+        `;
+        div.querySelector("input").addEventListener("input", (e) => {
+          const raw = parseFloat(e.target.value);
+          if (!isNaN(raw)) {
+            stateUS.thick[i] = isSI ? toUS.thk(raw) : raw;
+            calculate();
+          }
+        });
+        materialControls(div,i,name);
+        layerFields.appendChild(div);
+      });
+    }
+
+    function renderCondInputs() {
+      const uT = isSI ? "°C" : "°F";
+      const uW = isSI ? "m/s" : "mph";
+
+      document.getElementById("lblT1").textContent = `Hot face temperature (${uT})`;
+      document.getElementById("lblT0").textContent = `Ambient temperature (${uT})`;
+      document.getElementById("lblWind").textContent = `Wind speed (${uW})`;
+
+      const t1El = document.getElementById("t1");
+      const t0El = document.getElementById("t0");
+      const windEl = document.getElementById("wind");
+      const epsEl = document.getElementById("eps");
+
+      t1El.value = fmtInput(stateUS.t1, "temp");
+      t0El.value = fmtInput(stateUS.t0, "temp");
+      windEl.value = fmtInput(stateUS.wind, "wind");
+      epsEl.value = stateUS.eps;
+    }
+
+    // Reverse Designer UI Sync
+    function renderRevInputs() {
+      const g = document.getElementById("revGeom").value;
+      const revDimFields = document.getElementById("revDimFields");
+      revDimFields.innerHTML = "";
+      const fields = [];
+      if (["hcyl", "vcyl", "sphere"].includes(g)) fields.push(["D", "Shell inside diameter"]);
+      if (["vcyl", "wall"].includes(g)) fields.push(["h", "Height"]);
+      if (["wall", "roof", "floor"].includes(g)) fields.push(["l", "Length in wind direction"]);
+      if (["roof", "floor"].includes(g)) fields.push(["w", "Width"]);
+
+      const unitLen = isSI ? "m" : "ft";
+      const unitThk = isSI ? "mm" : "in.";
+      const unitTemp = isSI ? "°C" : "°F";
+      const unitWind = isSI ? "m/s" : "mph";
+
+      fields.forEach(([key, label]) => {
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <label class="block text-xs font-semibold text-slate-600 mb-1">${label} (${unitLen})</label>
+          <input type="number" step="${isSI ? '0.1' : '0.5'}" min="0.05" value="${fmtInput(revStateUS.dims[key], 'len')}"
+            class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs md:text-sm" />
+        `;
+        div.querySelector("input").addEventListener("input", (e) => {
+          const raw = parseFloat(e.target.value);
+          if (!isNaN(raw)) revStateUS.dims[key] = isSI ? toUS.len(raw) : raw;
+        });
+        revDimFields.appendChild(div);
+      });
+
+      document.getElementById("lblRevTargetTs").textContent = `Target MAX Shell Temperature (${unitTemp})`;
+      document.getElementById("lblRevT1").textContent = `Hot face (${unitTemp})`;
+      document.getElementById("lblRevT0").textContent = `Ambient (${unitTemp})`;
+      document.getElementById("lblRevWind").textContent = `Wind (${unitWind})`;
+      document.getElementById("lblRevMaxTot").textContent = `Max Total Thick (${unitThk})`;
+      document.getElementById("revTargetTs").value = fmtInput(revStateUS.targetTs, "temp");
+      document.getElementById("revT1").value = fmtInput(revStateUS.t1, "temp");
+      document.getElementById("revT0").value = fmtInput(revStateUS.t0, "temp");
+      document.getElementById("revWind").value = fmtInput(revStateUS.wind, "wind");
+      document.getElementById("revEps").value = revStateUS.eps;
+      document.getElementById("revMaxTot").value = fmtInput(revStateUS.maxTot, "thk");
+      renderChoices();
+    }
+
+    function syncAllInputsUI() {
+      renderDimInputs();
+      renderLayerInputs();
+      renderCondInputs();
+      renderRevInputs();
+    }
+
+    function loadPreset(idx) {
+      const p = PRESETS[idx];
+      currentPreset = p;
+      if (p.custom) {
+        calculate();
+        return;
+      }
+      geomSelect.value = p.geom;
+      stateUS.dims = { ...stateUS.dims, ...p.d };
+      liningSelect.value = p.lin;
+      selections = [];
+      stateUS.thick = [...p.th];
+      stateUS.eps = p.eps;
+      stateUS.t0 = p.t0;
+      stateUS.wind = p.wind;
+      stateUS.t1 = p.t1;
+
+      syncAllInputsUI();
+      calculate();
+    }
+
+    function renderChartOnCanvas(canvasId, existingChart, edgesDisp, tDisp, layerNames, uLen, uTemp) {
+      const bands = layerNames.map((name, i) => ({
+        x0: edgesDisp[i],
+        x1: edgesDisp[i + 1],
+        color: `${PALETTE[i % PALETTE.length]}38`
+      }));
+
+      const points = edgesDisp.map((x, i) => ({ x, y: Math.round(tDisp[i]) }));
+      if(!window.Chart)return null;
+      if (existingChart) existingChart.destroy();
+
+      const ctx = document.getElementById(canvasId).getContext("2d");
+      return new Chart(ctx, {
+        type: "line",
+        data: {
+          datasets: [{
+            data: points,
+            borderColor: "#d62728",
+            borderWidth: 3,
+            pointBackgroundColor: "#d62728",
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            fill: false,
+            tension: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          customBands: bands,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `Depth: ${ctx.parsed.x.toFixed(1)} ${uLen} · Temp: ${ctx.parsed.y} ${uTemp}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: "linear",
+              title: { display: true, text: `Distance from hot face (${uLen})`, font: { size: 11 } },
+              grid: { display: false }
+            },
+            y: {
+              title: { display: true, text: `Temperature (${uTemp})`, font: { size: 11 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function calculate() {
+      const errorBox = document.getElementById("errorBox");
+      errorBox.classList.add("hidden");
+
+      const geom = geomSelect.value;
+      const linId = liningSelect.value;
+      const defaults = forwardLayout();
+      const layers = defaults.map(([name,th],i) => {
+        const key = selections[i] ?? name;
+        return [key==="manual" ? "Manual "+(i+1) : key, th, catalog.get(key)];
+      });
+      const original = linId !== "custom" && layers.every(([name],i) => name===defaults[i][0]);
+      const outputs = document.querySelectorAll("#viewFwd > div:not(#errorBox)");
+      function fail(msg) {
+        outputs.forEach(el => el.hidden = true);
+        errorBox.textContent = msg;
+        errorBox.classList.remove("hidden");
+      }
+      const polys = [];
+      for (const [i,[name,,pts]] of layers.entries()) {
+        const note = document.getElementById("fitNote"+i);
+        if (note) note.textContent = "";
+        try {
+          polys.push(pts ? fitCubic(pts) : manualFit(manualData.get(linId+"_"+i)));
+        } catch (e) {
+          if (note) note.textContent = e.message;
+          return fail("Layer "+(i+1)+": "+e.message);
+        }
+      }
+      const { t1, t0, wind, eps, dims, thick } = stateUS;
+
+      const totalThick = thick.reduce((a, b) => a + b, 0);
+      if (["hcyl", "vcyl", "sphere"].includes(geom) && totalThick >= dims.D * 6) {
+        const dispThk = isSI ? `${(totalThick * IN_MM).toFixed(0)} mm` : `${totalThick.toFixed(1)} in.`;
+        const dispRad = isSI ? `${(dims.D * 6 * IN_MM).toFixed(0)} mm` : `${(dims.D * 6).toFixed(1)} in.`;
+        errorBox.textContent = `⚠️ Total refractory thickness (${dispThk}) exceeds vessel inner radius (${dispRad}).`;
+        return fail(errorBox.textContent);
+      }
+
+      const sol = solveApi985Core(geom, dims, linId, thick, eps, t0, wind, t1, polys);
+      if (!sol) return fail("No converged solution. Check layer properties.");
+      // Test endpoints and stationary points over the actual layer interval.
+      for (const [i,p] of polys.entries()) {
+        if (!p.coeff) continue;
+        const [a,b,c,d] = p.coeff;
+        const ends = sol.t.slice(i,i+2).map(t => (t-p.center)/p.scale);
+        const disc = c*c-3*d*b;
+        const roots = [];
+        if (d && disc >= 0) {
+          const r = -c-(c>=0 ? 1 : -1)*Math.sqrt(disc);
+          roots.push(r/(3*d));
+          if (r) roots.push(b/r);
+        } else if (!d && c) roots.push(-b/(2*c));
+        const xs = ends.concat(roots.filter(x => x>Math.min(...ends) && x<Math.max(...ends)));
+        if (xs.some(x => !(a+x*(b+x*(c+x*d)) > 0))) {
+          const msg = "Fitted k must be positive throughout the layer. Check data and temperature range.";
+          document.getElementById("fitNote"+i).textContent = msg;
+          return fail("Layer "+(i+1)+": "+msg);
+        }
+      }
+      outputs.forEach(el => el.hidden = false);
+      polys.forEach((p,i) => {
+        if (p.coeff && (Math.min(sol.t[i],sol.t[i+1]) < p.lo-1e-7 ||
+            Math.max(sol.t[i],sol.t[i+1]) > p.hi+1e-7))
+          document.getElementById("fitNote"+i).textContent = "Extrapolation beyond entered temperatures.";
+      });
+
+      const { t, q, ke, R, hStats, x } = sol;
+      const ts = t[t.length - 1];
+
+      const U_T = isSI ? "°C" : "°F";
+      const U_DT = isSI ? "K" : "°F";
+      const U_LEN = isSI ? "mm" : "in.";
+      const U_Q = isSI ? "W/m²" : "Btu/(h·ft²)";
+      const U_QL = isSI ? "W/m" : "Btu/(h·ft)";
+      const U_H = isSI ? "W/(m²·K)" : "Btu/(h·ft²·°F)";
+      const U_K = isSI ? "W/(m·K)" : "Btu·in/(h·ft²·°F)";
+      const U_R = isSI ? "m²·K/W" : "h·ft²·°F/Btu";
+
+      const T = (f) => isSI ? (f - 32.0) / 1.8 : f;
+      const DT = (f) => isSI ? f / 1.8 : f;
+      const LEN = (inch) => isSI ? inch * IN_MM : inch;
+      const Q = (v) => isSI ? v * BTU_HFT2_TO_WM2 : v;
+      const QL = (v) => isSI ? v * BTU_HFT_TO_WM : v;
+      const HC = (v) => isSI ? v * H_TO_SI : v;
+      const KE = (v) => isSI ? v * K_TO_SI : v;
+      const RR = (v) => isSI ? v * R_TO_SI : v;
+
+      const hero = document.getElementById("heroCard");
+      let grad = "linear-gradient(135deg, #e4572e, #b83a17)";
+      let status = "Hot shell";
+      if (ts < 200) {
+        grad = "linear-gradient(135deg, #2e9e6b, #1f7a52)";
+        status = "Cool shell";
+      } else if (ts < 300) {
+        grad = "linear-gradient(135deg, #e0a21b, #c27d0e)";
+        status = "Warm shell";
+      }
+      hero.style.background = grad;
+      document.getElementById("heroTemp").textContent = `${Math.round(T(ts))} ${U_T}`;
+      const dTAmbient = Math.round(DT(ts - t0));
+      document.getElementById("heroSub").textContent = `${status} · ${dTAmbient >= 0 ? "+" : ""}${dTAmbient} ${U_DT} vs ambient`;
+
+      document.getElementById("kpiQ").textContent = Math.round(Q(q)).toLocaleString();
+      document.getElementById("kpiQUnit").textContent = U_Q;
+
+      if (geom === "hcyl" || geom === "vcyl") {
+        document.getElementById("kpi3Title").textContent = "Heat loss per length";
+        document.getElementById("kpi3Val").textContent = Math.round(QL(Math.PI * dims.D * q)).toLocaleString();
+        document.getElementById("kpi3Unit").textContent = `${U_QL} of length`;
+      } else {
+        document.getElementById("kpi3Title").textContent = "Lining thickness";
+        document.getElementById("kpi3Val").textContent = isSI ? Math.round(LEN(totalThick)) : totalThick.toFixed(1);
+        document.getElementById("kpi3Unit").textContent = isSI ? "mm" : "inches";
+      }
+
+      document.getElementById("kpiH").textContent = HC(hStats.hTot).toFixed(2);
+      document.getElementById("kpiHUnit").textContent = U_H;
+      document.getElementById("kpiHrHc").textContent = `${HC(hStats.hr).toFixed(1)} / ${HC(hStats.hc).toFixed(1)}`;
+      document.getElementById("kpiHrHcUnit").textContent = U_H;
+
+      const layerCards = document.getElementById("layerCards");
+      layerCards.innerHTML = "";
+      const names = layers.map(([n],i) => linId === "custom" ? (i+1)+". "+n : n);
+      layers.forEach((_, i) => {
+        const name = names[i];
+        const drop = t[i] - t[i + 1];
+        const thDisp = isSI ? Math.round(LEN(thick[i])) : thick[i];
+        const keDisp = KE(ke[i]).toFixed(isSI ? 3 : 2);
+        const rDisp = RR(R[i]).toFixed(isSI ? 4 : 3);
+        const rUnitDisp = isSI ? ` ${U_R}` : "";
+
+        const card = document.createElement("div");
+        card.className = "flex gap-2.5 bg-white border border-slate-200/80 rounded-2xl p-3 shadow-xs items-stretch";
+        card.innerHTML = `
+          <div class="w-1.5 rounded-full flex-none" style="background:${PALETTE[i % PALETTE.length]}"></div>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-sm text-slate-800">${name} · ${thDisp} ${U_LEN}</div>
+            <div class="text-xs text-slate-600 mt-0.5">${Math.round(T(t[i]))} ${U_T} → ${Math.round(T(t[i + 1]))} ${U_T} &nbsp;<span class="text-slate-400 font-medium">(drop ${Math.round(DT(drop))} ${U_DT})</span></div>
+            <div class="text-[0.72rem] text-slate-500 mt-1">k<sub>eff</sub> ${keDisp} ${U_K} · R ${rDisp}${rUnitDisp}</div>
+          </div>
+        `;
+        layerCards.appendChild(card);
+      });
+
+      const drops = layers.map((_, i) => Math.max(0, t[i] - t[i + 1]));
+      drops.push(Math.max(ts - t0, 0));
+      const dropNames = [...names, "Outside air film"];
+      const dropColors = [...names.map((_,i) => PALETTE[i % PALETTE.length]), "#9aa5b1"];
+      const totalDrop = drops.reduce((a, b) => a + b, 0) || 1;
+
+      const stackBar = document.getElementById("stackBar");
+      const stackLegend = document.getElementById("stackLegend");
+      stackBar.innerHTML = "";
+      stackLegend.innerHTML = "";
+
+      drops.forEach((dVal, i) => {
+        const pct = (dVal / totalDrop) * 100;
+        const seg = document.createElement("div");
+        seg.style.width = `${pct}%`;
+        seg.style.background = dropColors[i];
+        seg.title = `${dropNames[i]}: ${Math.round(DT(dVal))} ${U_DT}`;
+        stackBar.appendChild(seg);
+
+        const leg = document.createElement("span");
+        leg.className = "inline-flex items-center gap-1.5";
+        leg.innerHTML = `<i class="w-2.5 h-2.5 rounded-xs" style="background:${dropColors[i]}"></i> ${dropNames[i]} ${Math.round(pct)}%`;
+        stackLegend.appendChild(leg);
+      });
+
+      const checkDiv = document.getElementById("benchmarkCheck");
+      if (original && currentPreset && !currentPreset.custom) {
+        const ok = Math.abs(ts - currentPreset.expTs) <= 2 && Math.abs(q - currentPreset.expQ) <= 3;
+        checkDiv.innerHTML = `${ok ? "✅" : "⚠️"} Table A.8 target: ${Math.round(T(currentPreset.expTs))} ${U_T} · ${Math.round(Q(currentPreset.expQ))} ${U_Q} &nbsp;|&nbsp; calculated: ${Math.round(T(ts))} ${U_T} · ${Math.round(Q(q))}`;
+      } else {
+        checkDiv.innerHTML = "";
+      }
+
+      chartInstance = renderChartOnCanvas("tempChart", chartInstance, x.map(LEN), t.map(T), names, U_LEN, U_T);
+    }
+
+    // ==========================================
+    // 4. DIFFERENTIAL EVOLUTION REVERSE OPTIMIZER
+    // ==========================================
+    // All optimizer inputs use the solver's US units. Company files are SI.
+    const apiLibrary = [...catalog].map(([name,pts])=>({
+      name, group: name.startsWith("Castable") ? "Castable" :
+        name.includes("board") ? "Insulation board" : "Insulating castable",
+      poly:fitCubic(pts), min:-459.67, max:["Castable X","Castable Z ext","Insulating Cast ext"].includes(name)?2500:2000,
+      data:pts.length>1?[pts[0][0],pts.at(-1)[0]]:null
+    }));
+    function requireDesign(ok,msg){if(!ok) throw Error(msg)}
+    function companyLibrary(rows){
+      requireDesign(Array.isArray(rows)&&rows.length,"Expected a non-empty JSON array.");
+      const seen=new Set();
+      return rows.map(({name,group,minC,maxC,points},i)=>{
+        const err="Invalid company material #"+(i+1)+". Check name, group, minC, maxC and SI points.";
+        requireDesign([name,group].every(v=>typeof v==="string"&&v.trim()&&!/[<>&"']/u.test(v))&&
+          !seen.has(name)&&[minC,maxC].every(Number.isFinite)&&minC>-273.15&&maxC>minC&&
+          Array.isArray(points)&&(points.length===1||points.length>=4)&&
+          points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>-273.15&&p[1]>0),err);
+        seen.add(name);
+        const poly=points.length===1?[points[0][1]/K_TO_SI,0,0,0]:
+          manualFit({raw:points.map(p=>p.join(",")).join("\n"),si:true});
+        return {name,group,min:toUS.temp(minC),max:toUS.temp(maxC),poly,
+          data:poly.coeff?[poly.lo,poly.hi]:null};
+      });
+    }
+    // Geometric thickness on the external area basis, in inches.
+    function span(geom,d,t){
+      const r=d.D*6;
+      if(geom==="sphere") return r*t/(r-t);
+      if(geom.endsWith("cyl")) return -r*Math.log1p(-t/r);
+      return t;
+    }
+    function physicalK(poly,l,h){
+      if(poly.coeff){l=(l-poly.center)/poly.scale;h=(h-poly.center)/poly.scale}
+      const [a,b,c,d]=poly.coeff||poly, disc=c*c-3*d*b, xs=[l,h];
+      if(d&&disc>=0){
+        const r=-c-(c>=0?1:-1)*Math.sqrt(disc);
+        xs.push(r/(3*d),b/r);
+      }else if(!d&&c) xs.push(-b/(2*c));
+      return xs.filter(x=>x>=l&&x<=h).every(x=>a+x*(b+x*(c+x*d))>=1e-4);
+    }
+    function design(cfg){
+      const {geom,dims,t1,t0,wind,eps,targetTs,maxTot,step,layers,source}=cfg;
+      const n=layers.length, sum=a=>a.reduce((x,y)=>x+y,0);
+      requireDesign(n>=1&&n<=5&&[t1,t0,wind,eps,targetTs,maxTot,step,...Object.values(dims)].every(Number.isFinite)
+        &&Object.values(dims).every(v=>v>0)&&t0> -459.67&&t1>targetTs&&targetTs>t0&&eps>0&&eps<=1&&wind>=0&&maxTot>0&&step>=0,
+        "Check dimensions and conditions. Require hot face > shell limit > ambient, 0 < ε ≤ 1 and wind ≥ 0.");
+      requireDesign(!(geom.endsWith("cyl")||geom==="sphere")||maxTot<dims.D*6,"Set maximum thickness below the shell radius.");
+      const base=layers.map((l,i)=>{
+        const msg="Layer "+(i+1)+": ";
+        requireDesign(l.min>0&&Number.isFinite(l.min)&&(!l.lock||(l.fixed>=l.min&&Number.isFinite(l.fixed))),msg+"check minimum and fixed thickness.");
+        if(source==="custom") requireDesign([l.lo,l.hi,l.cold,l.hot].every(Number.isFinite)&&l.lo>=1e-4&&l.hi>=l.lo&&l.hot>l.cold&&l.cold> -459.67,msg+"check k and operating bounds.");
+        else requireDesign(l.options.length,msg+"select at least one category.");
+        return l.lock?l.fixed:step?Math.ceil(l.min/step-1e-10)*step:l.min;
+      });
+      const room=maxTot-sum(base), free=layers.map((l,i)=>l.lock?-1:i).filter(i=>i>=0);
+      requireDesign(room>=-1e-9,"Minimum, fixed and rounded thicknesses exceed the total limit.");
+      const qLimit=hOut(targetTs,t0,eps,wind,geom,dims).hTot*(targetTs-t0);
+      const required=(t1-targetTs)/qLimit, kLimit=span(geom,dims,maxTot)/required;
+      let seed=985;
+      const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      const clamp=x=>Math.max(0,Math.min(1,x)), archive=new Map();
+      // Genes: total free budget, allocation weights, categorical or continuous k choices.
+      function evaluate(v){
+        const th=base.slice(), weights=free.map(i=>v[i+1]+1e-10), total=sum(weights);
+        let left=Math.max(0,step?Math.floor(room/step+1e-9):room)*v[0];
+        if(step) left=Math.round(left);
+        let w=total;
+        free.forEach((i,j)=>{
+          let amount=j===free.length-1?left:left*weights[j]/w;
+          if(step) amount=Math.round(amount);
+          th[i]+=amount*(step||1);left-=amount;w-=weights[j];
+        });
+        const mats=layers.map((l,i)=>{
+          const g=v[n+1+i];
+          if(source!=="custom") return l.options[Math.min(l.options.length-1,Math.floor(g*l.options.length))];
+          return {name:"Custom "+(i+1),group:"Target k (no product)",min:l.cold,max:l.hot,
+            poly:[l.lo+g*(l.hi-l.lo),0,0,0],bounds:[l.lo,l.hi]};
+        });
+        const key=JSON.stringify([th,mats.map(m=>m.bounds?m.poly[0]:m.name)]);
+        if(archive.has(key))return archive.get(key);
+        const sol=solveApi985Core(geom,dims,null,th,eps,t0,wind,t1,mats.map(m=>m.poly),1e-5);
+        if(!sol||!Number.isFinite(sol.q)||sol.q<=0||sol.totalThick>maxTot+1e-9)return null;
+        const {t,q,R,ke,totalThick}=sol,ts=t[n];
+        let violation=Math.max(0,ts-targetTs);
+        for(let i=0;i<n;i++){
+          const m=mats[i];
+          if(!physicalK(m.poly,t[i+1],t[i]))return null;
+          violation+=Math.max(0,t[i]-m.max-1e-8)+Math.max(0,m.min-t[i+1]-1e-8);
+          if(source==="company"&&m.data) violation+=Math.max(0,t[i]-m.data[1]-1e-8)+Math.max(0,m.data[0]-t[i+1]-1e-8);
+        }
+        const row={...sol,th,mats,ts,tProf:t,violation,feasible:violation===0,
+          equiv:span(geom,dims,totalThick)/sum(R),score:Math.hypot(q/qLimit,totalThick/maxTot)};
+        archive.set(key,row);return row;
+      }
+      function merit(s,mode){
+        if(!s)return Infinity;
+        if(s.violation)return 1e6+s.violation;
+        return mode===0?s.q/qLimit:mode===1?s.totalThick/maxTot+1e-8*s.q/qLimit:s.score;
+      }
+      const size=36, width=2*n+1;
+      for(let mode=0;mode<3;mode++){
+        const pop=Array.from({length:size},(_,j)=>{
+          const v=Array.from({length:width},rand);
+          if(j<12){
+            v[0]=[0,1,0.5,1][j%4];
+            layers.forEach((l,i)=>{
+              v[i+1]=1;
+              if(source==="custom")v[n+1+i]=j<4?0:j<8?clamp((kLimit-l.lo)/(l.hi-l.lo||1)):1;
+              else if(j<4){
+                const ks=l.options.map(m=>kEff(m.poly,targetTs,t1));
+                v[n+1+i]=(ks.indexOf(Math.min(...ks))+.5)/ks.length;
+              }
+            });
+          }
+          return v;
+        });
+        const costs=pop.map(v=>merit(evaluate(v),mode));
+        for(let gen=0;gen<48;gen++)for(let i=0;i<size;i++){
+          const ids=new Set([i]);while(ids.size<4)ids.add(Math.floor(rand()*size));
+          const [,a,b,c]=ids,j0=Math.floor(rand()*width);
+          const trial=pop[i].map((x,j)=>rand()<.025?rand():j===j0||rand()<.85?
+            clamp(pop[a][j]+.68*(pop[b][j]-pop[c][j])):x);
+          const cost=merit(evaluate(trial),mode);
+          if(cost<=costs[i]){costs[i]=cost;pop[i]=trial}
+        }
+      }
+      const valid=[...archive.values()].filter(s=>s.feasible);
+      requireDesign(valid.length,"No feasible design found. Check the target, thickness, permitted categories and service/data ranges. Search is approximate.");
+      const best=mode=>valid.reduce((a,b)=>merit(a,mode)<merit(b,mode)?a:b);
+      const categories={thermal:best(0),thickness:best(1),balanced:best(2)};
+      const ranked=[...new Set(Object.values(categories))];
+      for(const s of valid.sort((a,b)=>a.score-b.score)){
+        if(!ranked.some(r=>r.th.every((t,i)=>Math.abs(t-s.th[i])<.05&&r.mats[i].name===s.mats[i].name&&Math.abs(r.ke[i]-s.ke[i])<.01))) ranked.push(s);
+        if(ranked.length>=20)break;
+      }
+      ranked.sort((a,b)=>a.score-b.score).forEach((r,i)=>r.rank=i+1);
+      return {categories,ranked,t0,targetTs,required,kLimit,qLimit,cfg};
+    }
+    const el=id=>document.getElementById(id);
+    let company=[], revSource="api", count=3;
+    const configs=Array.from({length:5},()=>({min:1,lock:false,fixed:2,lo:.6,hi:4,cold:0,hot:2500}));
+    function resetGroups(){
+      configs.forEach((l,i)=>l.groups=revSource==="company"?[...new Set(company.map(m=>m.group))]:
+        [i===0?"Castable":i===count-1?"Insulation board":"Insulating castable"]);
+    }
+    resetGroups();
+    function invalidate(){
+      lastRevResults=null; activeInspectedSol=null;
+      el("revResultsArea").classList.add("hidden");el("revStatusBox").classList.add("hidden");
+    }
+    function warn(msg){
+      el("revStatusBox").textContent=msg;el("revStatusBox").classList.remove("hidden");
+    }
+    function renderChoices(){
+      const lib=revSource==="company"?company:apiLibrary;
+      el("companyBox").hidden=revSource!=="company";
+      const box=el("revLiningLocks"); box.innerHTML="";
+      const unit=isSI?"mm":"in.", temp=isSI?"°C":"°F", ku=isSI?"W/(m·K)":"Btu·in/(h·ft²·°F)";
+      configs.slice(0,count).forEach((l,i)=>{
+        const card=document.createElement("div");
+        card.className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-2";
+        card.innerHTML='<strong>Layer '+(i+1)+(i===0?" · Hot face":"")+(i===count-1?" · Shell":"")+'</strong>';
+        const fields=document.createElement("div");fields.className="grid grid-cols-2 gap-2";card.append(fields);
+        function field(key,label,type){
+          const f=document.createElement("label"),input=document.createElement("input");
+          f.textContent=label;input.type="number";input.step="any";
+          input.className="w-full rounded-xl border border-slate-300 px-2 py-1.5";
+          const value=isSI?(type==="k"?l[key]*K_TO_SI:toSI[type](l[key])):l[key];
+          input.value=Number.isFinite(value)?+value.toPrecision(10):"";
+          input.oninput=()=>{const x=input.valueAsNumber;l[key]=isSI?(type==="k"?x/K_TO_SI:toUS[type](x)):x};
+          f.append(input);fields.append(f);return input;
+        }
+        field("min","Minimum ("+unit+")","thk");
+        const fixed=field("fixed","Fixed ("+unit+")","thk");fixed.disabled=!l.lock;
+        function check(label,on,action){
+          const line=document.createElement("label"),c=document.createElement("input");
+          line.className="block cursor-pointer";c.type="checkbox";c.checked=on;
+          c.onchange=()=>action(c.checked);line.append(c," "+label);card.append(line);
+        }
+        check("Lock thickness",l.lock,on=>{l.lock=on;fixed.disabled=!on});
+        if(revSource==="custom"){
+          field("lo","Min k · "+ku,"k");field("hi","Max k · "+ku,"k");
+          field("cold","Min service "+temp,"temp");field("hot","Max service "+temp,"temp");
+        }else for(const group of new Set(lib.map(m=>m.group))){
+          check(group+" · "+lib.filter(m=>m.group===group).map(m=>m.name).join(", "),l.groups.includes(group),
+            on=>{l.groups=on?[...l.groups,group]:l.groups.filter(g=>g!==group)});
+        }
+        box.appendChild(card);
+      });
+    }
+    el("revTabAdv").addEventListener("input",invalidate);
+    el("revTabShape").addEventListener("input",invalidate);
+    el("revCount").onchange=e=>{
+      const old=count;count=+e.target.value;
+      if(revSource==="api")configs.forEach((l,i)=>{
+        if(i>0&&l.groups.length===1&&l.groups[0]===(i===old-1?"Insulation board":"Insulating castable"))
+          l.groups=[i===count-1?"Insulation board":"Insulating castable"];
+      });
+      invalidate();renderChoices();
+    };
+    el("revSource").onchange=e=>{revSource=e.target.value;resetGroups();invalidate();renderChoices()};
+    el("companyFile").onchange=async e=>{
+      const file=e.target.files[0];company=[];invalidate();renderChoices();
+      if(!file)return;
+      try{
+        const rows=JSON.parse(await file.text());
+        if(file!==e.target.files[0])return;
+        company=companyLibrary(rows);if(revSource==="company"){invalidate();resetGroups();renderChoices()}
+      }catch(err){warn(err.message)}
+    };
+    window.runReverseOptimization=function(){
+      invalidate();
+      try{
+        const lib=revSource==="company"?company:apiLibrary;
+        requireDesign(revSource!=="company"||company.length,"Load your company JSON library first.");
+        requireDesign([...el("revTabShape").querySelectorAll("input"),el("revMaxTot")].every(x=>String(x.value).trim()!==""),"Complete all dimensions and conditions.");
+        const layers=configs.slice(0,count).map(l=>({...l,options:lib.filter(m=>l.groups.includes(m.group))}));
+        lastRevResults=design({...revStateUS,dims:{...revStateUS.dims},geom:el("revGeom").value,
+          step:+el("revStepInc").value,source:revSource,layers});
+        activeInspectedSol=lastRevResults.categories.balanced;
+        renderReverseResultsUI();
+      }catch(err){warn(err.message)}
+    };
+    function renderReverseResultsUI() {
+      if (!lastRevResults) return;
+      document.getElementById("revResultsArea").classList.remove("hidden");
+
+      const { categories, ranked, t0, targetTs } = lastRevResults;
+      const U_T = isSI ? "°C" : "°F";
+      const U_DT = isSI ? "K" : "°F";
+      const U_LEN = isSI ? "mm" : "in.";
+      const U_Q = isSI ? "W/m²" : "Btu/(h·ft²)";
+      const U_K = isSI ? "W/(m·K)" : "Btu·in/(h·ft²·°F)";
+      const U_R = isSI ? "m²·K/W" : "h·ft²·°F/Btu";
+
+      const T = (f) => isSI ? (f - 32.0) / 1.8 : f;
+      const DT = (f) => isSI ? f / 1.8 : f;
+      const LEN = (inch) => isSI ? inch * IN_MM : inch;
+      const Q = (v) => isSI ? v * BTU_HFT2_TO_WM2 : v;
+      const KE = (v) => isSI ? v * K_TO_SI : v;
+      const RR = (v) => isSI ? v * R_TO_SI : v;
+
+      document.getElementById("thRevTot").textContent = `Total (${U_LEN})`;
+      document.getElementById("thRevTs").textContent = `Shell (${U_T})`;
+      document.getElementById("thRevQ").textContent = `Heat Loss (${U_Q})`;
+
+      const catDefs = [
+        { key: "thermal", title: "🔥 Best Thermal Performance", sub: "Minimum Heat Loss", color: "#e4572e" },
+        { key: "thickness", title: "📏 Minimum Thickness", sub: "Thinnest Lining", color: "#2e9e6b" },
+        { key: "balanced", title: "⚖️ Balanced Design", sub: "Optimal Trade-off", color: "#3b82f6" }
+      ];
+
+      const catContainer = document.getElementById("revCategoryCards");
+      catContainer.innerHTML = "";
+      catDefs.forEach(cd => {
+        const sol = categories[cd.key];
+        const lNames = sol.mats.map((m,i)=>(i+1)+". "+m.name);
+        const thStr = sol.th.map((v, i) => `${+LEN(v).toPrecision(5)} ${U_LEN} (${lNames[i]})`).join(" + ");
+        const card = document.createElement("div");
+        card.className = "bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs cursor-pointer hover:ring-2 hover:ring-amber-500 transition-all";
+        card.style.borderTop = `4px solid ${cd.color}`;
+        card.innerHTML = `
+          <div class="text-[0.68rem] font-extrabold uppercase tracking-wider" style="color:${cd.color}">${cd.title}</div>
+          <div class="font-black text-sm text-slate-900 mt-0.5">${sol.th.length} layer(s) · ${isSI ? LEN(sol.totalThick).toFixed(2) : sol.totalThick.toFixed(3)} ${U_LEN}</div>
+          <div class="text-xs text-slate-600 mt-1.5 space-y-0.5">
+            <div>Shell Temp: <strong>${T(sol.ts).toFixed(1)} ${U_T}</strong> <span class="text-slate-400">(≤ ${Math.round(T(targetTs))} ${U_T})</span></div>
+            <div>Heat Loss: <strong>${Math.round(Q(sol.q)).toLocaleString()} ${U_Q}</strong></div>
+            <div class="text-[0.7rem] text-slate-500 pt-1">${thStr}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          activeInspectedSol = sol;
+          renderInspectedSolution(sol, cd.title);
+        });
+        catContainer.appendChild(card);
+      });
+
+      const tbody = document.getElementById("revRankedBody");
+      tbody.innerHTML = "";
+      ranked.forEach(s => {
+        const lNames = s.mats.map((m,i)=>(i+1)+". "+m.name);
+        const thDesc = s.th.map((v, i) => `${lNames[i]}: ${+LEN(v).toPrecision(5)} ${U_LEN}`).join(" | ");
+        const badges = [];
+        if (s === categories.thermal) badges.push("🔥 Best Thermal");
+        if (s === categories.thickness) badges.push("📏 Min Thick");
+        if (s === categories.balanced) badges.push("⚖️ Balanced");
+        const statusText = badges.length ? badges.join(", ") : (s.feasible ? "✅ Feasible" : "⚠️ Near Target");
+
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-amber-50/60 cursor-pointer transition-colors";
+        tr.innerHTML = `
+          <td class="py-2 px-2 font-bold text-slate-700">#${s.rank}</td>
+          <td class="py-2 px-2 font-semibold text-amber-700">${statusText}</td>
+          <td class="py-2 px-2 font-bold text-slate-800">${s.th.length} layer(s)</td>
+          <td class="py-2 px-2 text-slate-600">${thDesc}</td>
+          <td class="py-2 px-2 font-bold">${isSI ? LEN(s.totalThick).toFixed(2) : s.totalThick.toFixed(3)}</td>
+          <td class="py-2 px-2 font-bold">${T(s.ts).toFixed(1)}</td>
+          <td class="py-2 px-2 font-bold">${Math.round(Q(s.q)).toLocaleString()}</td>
+        `;
+        tr.addEventListener("click", () => {
+          activeInspectedSol = s;
+          renderInspectedSolution(s, `Rank #${s.rank} Solution`);
+        });
+        tbody.appendChild(tr);
+      });
+
+      renderInspectedSolution(activeInspectedSol || categories.balanced, "Selected Optimal Design");
+
+      function renderInspectedSolution(sol, labelBadge) {
+        const lNames = sol.mats.map((m,i)=>(i+1)+". "+m.name);
+        document.getElementById("revInspectBadge").textContent = labelBadge;
+        document.getElementById("revInspectTitle").textContent = lNames.join(" → ");
+        document.getElementById("revInspectTs").textContent = `${T(sol.ts).toFixed(1)} ${U_T}`;
+        document.getElementById("revInspectQ").textContent = `${Math.round(Q(sol.q)).toLocaleString()} ${U_Q}`;
+        document.getElementById("revInspectTh").textContent = `${isSI ? LEN(sol.totalThick).toFixed(2) : sol.totalThick.toFixed(3)} ${U_LEN}`;
+
+        revChartInstance = renderChartOnCanvas("revTempChart", revChartInstance, sol.x.map(LEN), sol.tProf.map(T), lNames, U_LEN, U_T);
+
+        const revLayerCards = document.getElementById("revLayerCards");
+        const {cfg,kLimit,qLimit,required}=lastRevResults;
+        const fmt=v=>+v.toPrecision(5);
+        const h=v=>fmt(v*(isSI?H_TO_SI:1));
+        const dims=cfg.dims;
+        const area=cfg.geom==="sphere"?Math.PI*dims.D**2:cfg.geom==="wall"?dims.h*dims.l:dims.l*dims.w;
+        const loss=cfg.geom.endsWith("cyl")?
+          fmt(Math.PI*dims.D*sol.q*(isSI?BTU_HFT_TO_WM:1))+(isSI?" W/m":" Btu/(h·ft)")+" of shell length":
+          fmt(area*sol.q*(isSI?BTU_HFT2_TO_WM2*FT_M**2:1))+(isSI?" W":" Btu/h")+" over modeled surface";
+        revLayerCards.innerHTML = `<div class="text-xs text-slate-600 space-y-1">
+          <p>${cfg.source.toUpperCase()} · ${cfg.geom} · Hot face ${fmt(T(cfg.t1))} · Ambient ${fmt(T(t0))} · Shell limit ${fmt(T(targetTs))} ${U_T} · Wind ${fmt(isSI?toSI.wind(cfg.wind):cfg.wind)} ${isSI?"m/s":"mph"} · ε ${cfg.eps}</p>
+          <p>At shell limit · q″ ${fmt(Q(qLimit))} ${U_Q} · Required lining R ${fmt(RR(required))} ${U_R} · Equivalent k ceiling at ${fmt(LEN(cfg.maxTot))} ${U_LEN}: ${fmt(KE(kLimit))} ${U_K}</p>
+          <p>Heat loss · ${loss} · Lining R ${fmt(RR(sol.R.reduce((a,b)=>a+b)))} ${U_R}</p>
+          <p>Design · Equivalent k ${fmt(KE(sol.equiv))} ${U_K} · Shell margin ${fmt(DT(targetTs-sol.ts))} ${U_DT} · h conv / rad ${h(sol.hStats.hc)} / ${h(sol.hStats.hr)} ${isSI?"W/(m²·K)":"Btu/(h·ft²·°F)"}</p>
+          <p>Thermal screening only. API limits are model assumptions. Verify operating ratings, atmosphere, load, anchoring and installation with the supplier.</p></div>`;
+        lNames.forEach((name, i) => {
+          const m=sol.mats[i];
+          const drop = sol.tProf[i] - sol.tProf[i + 1];
+          const thDisp = fmt(LEN(sol.th[i]));
+          const keDisp = fmt(KE(sol.ke[i]));
+          const rDisp = RR(sol.R[i]).toFixed(isSI ? 4 : 3);
+          const card = document.createElement("div");
+          card.className = "flex gap-2.5 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 items-stretch";
+          card.innerHTML = `
+            <div class="w-1.5 rounded-full flex-none" style="background:${PALETTE[i % PALETTE.length]}"></div>
+            <div class="flex-1">
+              <div class="font-bold text-xs md:text-sm text-slate-800">${name} · ${thDisp} ${U_LEN}</div>
+              <div class="text-xs text-slate-600">${fmt(T(sol.tProf[i]))} ${U_T} → ${fmt(T(sol.tProf[i + 1]))} ${U_T} (drop ${Math.round(DT(drop))} ${U_DT})</div>
+              <div class="text-[0.7rem] text-slate-500">k<sub>eff</sub> ${keDisp} ${U_K} · R ${rDisp} ${U_R}</div>
+              <div class="text-xs text-slate-600">${m.group} · Mean ${fmt(T((sol.tProf[i]+sol.tProf[i+1])/2))} ${U_T} · Limits ${m.min===-459.67?"≤":fmt(T(m.min))+" to"} ${fmt(T(m.max))} ${U_T} · Hot margin ${fmt(DT(m.max-sol.tProf[i]))} ${U_DT} · R share ${(100*sol.R[i]/sol.R.reduce((a,b)=>a+b)).toFixed(1)}%
+              ${m.bounds?" · k range "+m.bounds.map(x=>fmt(KE(x))).join("–")+" "+U_K:""}
+              ${m.data?" · k data "+m.data.map(x=>fmt(T(x))).join("–")+" "+U_T:""}
+              ${m.data&&(sol.tProf[i]>m.data[1]+1e-7||sol.tProf[i+1]<m.data[0]-1e-7)?" · ⚠ Extrapolated k — verify data":""}</div>
+            </div>
+          `;
+          revLayerCards.appendChild(card);
+        });
+
+        const drops = lNames.map((_, i) => Math.max(0, sol.tProf[i] - sol.tProf[i + 1]));
+        drops.push(Math.max(sol.ts - t0, 0));
+        const dropNames = [...lNames, "Outside air film"];
+        const dropColors = [...lNames.map((_,i)=>PALETTE[i%PALETTE.length]), "#9aa5b1"];
+        const totalDrop = drops.reduce((a, b) => a + b, 0) || 1;
+
+        const revStackBar = document.getElementById("revStackBar");
+        const revStackLegend = document.getElementById("revStackLegend");
+        revStackBar.innerHTML = "";
+        revStackLegend.innerHTML = "";
+        drops.forEach((dVal, i) => {
+          const pct = (dVal / totalDrop) * 100;
+          const seg = document.createElement("div");
+          seg.style.width = `${pct}%`;
+          seg.style.background = dropColors[i];
+          revStackBar.appendChild(seg);
+
+          const leg = document.createElement("span");
+          leg.className = "inline-flex items-center gap-1.5";
+          leg.innerHTML = `<i class="w-2.5 h-2.5 rounded-xs" style="background:${dropColors[i]}"></i> ${dropNames[i]} ${Math.round(pct)}%`;
+          revStackLegend.appendChild(leg);
+        });
+      }
+    }
+
+    // ==========================================
+    // 5. EVENT LISTENERS
+    // ==========================================
+    siToggle.addEventListener("change", (e) => {
+      isSI = e.target.checked;
+      syncAllInputsUI();
+      calculate();
+      if (lastRevResults) renderReverseResultsUI();
+    });
+
+    presetSelect.addEventListener("change", (e) => loadPreset(parseInt(e.target.value, 10)));
+
+    geomSelect.addEventListener("change", () => {
+      renderDimInputs();
+      calculate();
+    });
+
+    liningSelect.addEventListener("change", () => {
+      const layers = forwardLayout();
+      selections = [];
+      stateUS.thick = layers.map(l => l[1]);
+      renderLayerInputs();
+      calculate();
+    });
+
+    document.getElementById("t1").addEventListener("input", (e) => {
+      const raw = parseFloat(e.target.value);
+      if (!isNaN(raw)) { stateUS.t1 = isSI ? toUS.temp(raw) : raw; calculate(); }
+    });
+    document.getElementById("t0").addEventListener("input", (e) => {
+      const raw = parseFloat(e.target.value);
+      if (!isNaN(raw)) { stateUS.t0 = isSI ? toUS.temp(raw) : raw; calculate(); }
+    });
+    document.getElementById("wind").addEventListener("input", (e) => {
+      const raw = parseFloat(e.target.value);
+      if (!isNaN(raw)) { stateUS.wind = isSI ? toUS.wind(raw) : raw; calculate(); }
+    });
+    document.getElementById("eps").addEventListener("input", (e) => {
+      const raw = parseFloat(e.target.value);
+      if (!isNaN(raw)) { stateUS.eps = raw; calculate(); }
+    });
+
+    // Reverse Designer Input Listeners
+    document.getElementById("revGeom").addEventListener("change", renderRevInputs);
+    document.getElementById("revTargetTs").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (!isNaN(v)) revStateUS.targetTs = isSI ? toUS.temp(v) : v;
+    });
+    document.getElementById("revT1").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (!isNaN(v)) revStateUS.t1 = isSI ? toUS.temp(v) : v;
+    });
+    document.getElementById("revT0").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (!isNaN(v)) revStateUS.t0 = isSI ? toUS.temp(v) : v;
+    });
+    document.getElementById("revWind").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (!isNaN(v)) revStateUS.wind = isSI ? toUS.wind(v) : v;
+    });
+    document.getElementById("revEps").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (!isNaN(v)) revStateUS.eps = v;
+    });
+    document.getElementById("revMaxTot").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (!isNaN(v)) revStateUS.maxTot = isSI ? toUS.thk(v) : v;
+    });
+    // Initialize with Case 1
+    presetSelect.value = "1";
+    loadPreset(1);
+  </script>
+</body>
+</html>
